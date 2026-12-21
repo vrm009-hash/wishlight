@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wishlight: open a Christmas surprise</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<meta property="og:title" content="Wishlight: every gift box holds a real wish">
+<meta property="og:description" content="Open a surprise. Make someone’s Christmas.">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Nunito+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#ffd27a;--ink:#0d1b2a;--berry:#d93a56}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0,#1d4a4a,#0d1b2a 65%) fixed;color:#f4f7ff;font:16px/1.6 'Nunito Sans',system-ui,sans-serif}
+main{max-width:620px;margin:auto;padding:24px 16px 60px;text-align:center}
+h1,h2{font-family:Fraunces,Georgia,serif;line-height:1.15;margin:.4em 0}h1{font-size:clamp(2.2rem,9vw,3.4rem)}a{color:var(--gold)}
+button,.btn{font:700 1rem 'Nunito Sans',sans-serif;border:0;border-radius:99px;padding:13px 22px;margin:4px;background:var(--gold);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-block}
+.alt{background:#ffffff1a;color:#fff}
+input,textarea{width:100%;font:inherit;color:#fff;background:#ffffff14;border:1px solid #ffffff38;border-radius:12px;padding:12px;margin:5px 0}
+.card{background:#ffffff12;border:1px solid #ffffff24;border-radius:22px;padding:20px;margin:14px 0;text-align:left;overflow-wrap:anywhere}
+a.card{display:block;text-decoration:none;color:inherit}
+.bar{height:10px;border-radius:9px;background:#ffffff24;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
+.gift{font-size:110px;background:none;animation:shake 1.6s infinite}@keyframes shake{80%{rotate:0deg}85%{rotate:-9deg}90%{rotate:9deg}}
+.snow{position:fixed;top:-20px;pointer-events:none;animation:fall linear infinite;opacity:.6}@keyframes fall{to{translate:20px 110vh}}
+@media(prefers-reduced-motion:reduce){.gift{animation:none}.snow{display:none}}
+</style></head><body><header style="padding-top:18px;text-align:center"><a href="#" style="text-decoration:none;font:600 1.6rem Fraunces,Georgia,serif"><img src="/logo.svg" alt="" width="56" height="56" style="vertical-align:middle"> Wishlight</a></header><main id="app"></main>
+<script>
+const app=document.getElementById('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const keys={get(id){try{return localStorage.getItem('k'+id)}catch{return null}},set(id,k){try{localStorage.setItem('k'+id,k)}catch{}}};
+for(let i=0;i<25;i++){const s=document.createElement('span');s.className='snow';s.textContent='❄';s.style.cssText=`left:${Math.random()*100}%;font-size:${8+Math.random()*12}px;animation-duration:${8+Math.random()*10}s;animation-delay:-${Math.random()*18}s`;document.body.append(s)}
+async function api(path,body){
+  const r=await fetch('/api/'+path,body&&{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+  const d=await r.json();if(!r.ok)throw Error(d.error);return d;
+}
+const pct=w=>Math.min(100,Math.round(w.got/w.amount*100));
+const bar=w=>`<div class="bar"><i style="width:${pct(w)}%"></i></div><small>$${w.got} of $${w.amount}${pct(w)>=100?' · Wish granted 🎉':''}</small>`;
+const card=w=>`<a class="card" href="#w/${w.id}"><b>${esc(w.title)}</b><br><small>${esc(w.name)}</small>${bar(w)}</a>`;
+async function home(){
+  const d=await api('wishes');
+  const open=d.wishes.filter(w=>w.got<w.amount).sort((a,b)=>pct(b)-pct(a));
+  const days=Math.ceil((new Date(2026,11,25)-new Date())/864e5);
+  app.innerHTML=`<p>${days>0?days+(days>1?' days':' day')+' until Christmas':'The season of wishes is open'}</p>
+  <h1>Every gift box holds a real wish</h1><p>Open one. You might be the person who makes it happen.</p>
+  <button class="gift" id="box" aria-label="Open a surprise wish">🎁</button><br><a class="btn" href="#new">Make my wish</a>
+  <p>${d.total} wishes made · ${d.granted} marked granted by owners</p>
+  ${open.length?'<h2>Closest to coming true</h2>'+open.slice(0,30).map(card).join(''):'<p>No open wishes yet. Make the first one.</p>'}`;
+  const done=d.wishes.filter(w=>w.got>=w.amount).slice(0,10);
+  if(done.length)app.insertAdjacentHTML('beforeend','<h2>Wishes that came true</h2><p><small>As reported by their owners.</small></p>'+done.map(card).join(''));
+  box.onclick=()=>{location.hash=open.length?'w/'+open[Math.random()*open.length|0].id:'new'};
+}
+function create(){
+  app.innerHTML=`<h2>Make your wish</h2><p>Small wishes come true more easily.</p><form id="f">
+  <input name="name" placeholder="Your first name" maxlength="30" required>
+  <input name="title" placeholder="I wish for… (school bag, cake, books)" maxlength="80" required>
+  <textarea name="story" placeholder="Why would it make you happy?" maxlength="400" rows="3"></textarea>
+  <input name="amount" type="number" min="1" placeholder="Amount needed in US dollars" required>
+  <input name="upi" placeholder="UPI ID (India only, optional)" maxlength="60">
+  <input name="link" type="url" placeholder="PayPal.me, Ko-fi or Amazon wishlist link" maxlength="200">
+  <p><small>Your wish and payment details are public. A UPI ID can reveal your name or phone number.</small></p>
+  <label><input type="checkbox" required style="width:auto"> I am 18+ and this is true</label><br><button>Wrap my wish 🎁</button></form><p id="m" role="alert"></p><a href="#">Back</a>`;
+  f.onsubmit=async e=>{e.preventDefault();try{const d=await api('wishes',Object.fromEntries(new FormData(f)));keys.set(d.id,d.key);location.hash=`w/${d.id}/${d.key}`}catch(err){m.textContent=err.message}};
+}
+function poster(w,url){
+  const c=document.createElement('canvas');c.width=1080;c.height=1920;const x=c.getContext('2d');
+  x.fillStyle='#0d1b2a';x.fillRect(0,0,1080,1920);x.textAlign='center';x.font='260px serif';x.fillText('🎁',540,520);
+  x.fillStyle='#ffd27a';x.font='600 76px Georgia';x.fillText('My Christmas wish',540,760);
+  x.fillStyle='#fff';x.font='56px sans-serif';let line='',y=920;
+  for(const ch of w.title){line+=ch;if(x.measureText(line).width>880){x.fillText(line,540,y);line='';y+=76}}
+  x.fillText(line,540,y);x.font='34px sans-serif';x.fillText(url.replace('https://',''),540,1650);
+  c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='my-wish.png';a.click()});
+}
+async function wish(id,key){
+  if(key)keys.set(id,key);key=key||keys.get(id);
+  const {wish:w}=await api('wishes/'+id);
+  const url=location.origin+'/#w/'+id,text=`Open my Christmas wish 🎁 ${w.title}`;
+  const upi=w.upi&&`upi://pay?pa=${encodeURIComponent(w.upi)}&pn=${encodeURIComponent(w.name)}&cu=INR`;
+  app.innerHTML=`<div class="card"><h2>${esc(w.title)}</h2><p>${esc(w.name)}</p><p>${esc(w.story)}</p>${bar(w)}
+  ${upi?`<p><a class="btn" href="${esc(upi)}">Send a gift by UPI</a><br><small>UPI ID: ${esc(w.upi)}</small></p>`:''}
+  ${w.link?`<p><a class="btn" href="${esc(w.link)}" target="_blank" rel="noopener nofollow">Help through their link</a></p>`:''}
+  <button class="alt" id="cheer">❤️ Send a blessing (${w.cheers})</button>
+  <p><small>Wishes are not verified. We never touch money. Give only what you can afford to lose.</small></p></div>
+  <a class="btn" href="https://wa.me/?text=${encodeURIComponent(text+' '+url)}">Share on WhatsApp</a><button class="alt" id="story">Save story image</button>
+  ${key?`<div class="card"><b>Your wish is live</b><p><small>Save your private link to update it from any phone.</small></p><button class="alt" id="copy">Copy private link</button><input id="got" type="number" min="0" placeholder="Total received so far, in US dollars"><button id="save">Update progress</button><button class="alt" id="del">Remove my wish</button></div>`:''}
+  <p id="m" role="status"></p><button class="alt" id="rep">Report</button><p><a href="#">See all wishes</a></p>`;
+  const $=s=>app.querySelector('#'+s);
+  const act=async(a,b,ok)=>{try{await api(`wishes/${id}/${a}`,b);if(a==='remove')location.hash='';else if(a==='report')$('m').textContent=ok;else{await wish(id);app.querySelector('#m').textContent=ok}}catch(e){$('m').textContent=e.message}};
+  $('cheer').onclick=()=>act('cheer',{},'Blessing sent');
+  $('rep').onclick=()=>act('report',{},'Reported. Thank you.');
+  $('story').onclick=()=>poster(w,url);
+  if(key){
+    $('copy').onclick=()=>navigator.clipboard.writeText(url+'/'+key).then(()=>$('m').textContent='Private link copied. Do not share it.');
+    $('save').onclick=()=>$('got').value!==''&&act('received',{key,got:$('got').value},'Progress updated');
+    $('del').onclick=()=>confirm('Remove this wish?')&&act('remove',{key});
+  }
+}
+function route(){
+  const [p,id,key]=location.hash.slice(1).split('/');scrollTo(0,0);
+  Promise.resolve(p==='new'?create():p==='w'?wish(id,key):home()).catch(e=>app.innerHTML=`<p>${esc(e.message||'Could not load. Refresh the page.')}</p><a href="#">Back</a>`);
+}
+onhashchange=route;route();
+</script></body></html>
