@@ -5,6 +5,9 @@ const BAD = /\b(fuck\w*|shit|sex\w*|porn\w*|nudes?|bitch\w*|n[i1]gg\w*|casino|be
 const FAKE = /mr\.?[ _]?beast|elon ?musk|ambani|modi/i;
 const HARM = /suicid|kill myself|end my life/i;
 const LINK = /^https:\/\/(www\.)?(paypal\.me|ko-fi\.com|buymeacoffee\.com|razorpay\.me|amazon\.(com|in|co\.uk|ca|de|fr|com\.au)\/(hz\/wishlist|registries))\/\S+$/i;
+const EVM = /^0x[a-fA-F0-9]{40}$/;
+const COINS = { BTC: /^(bc1[a-z0-9]{25,62}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/, ETH: EVM, 'USDT (TRC-20)': /^T[a-km-zA-HJ-NP-Z1-9]{33}$/,
+  'USDC (ERC-20)': EVM, 'BNB (BEP-20)': EVM, XRP: /^r[a-km-zA-HJ-NP-Z1-9]{24,34}$/, SOL: /^[a-km-zA-HJ-NP-Z1-9]{32,44}$/ };
 const VISIBLE = "(SELECT COUNT(*) FROM marks WHERE wish=gifts.id AND type='report')<3";
 
 export async function onRequest({ request, env, params }) {
@@ -26,14 +29,17 @@ export async function onRequest({ request, env, params }) {
 
   if (!id) {
     const name = clean(body.name, 30), title = clean(body.title, 80), story = clean(body.story, 400);
-    const upi = clean(body.upi, 60), link = clean(body.link, 200), amount = Math.round(Number(body.amount));
+    const coin = clean(body.coin, 20); let upi = clean(body.upi, 90); const link = clean(body.link, 200), amount = Math.round(Number(body.amount));
     const text = `${name} ${title} ${story}`;
     if (HARM.test(text)) return fail('You matter. Please call Tele-MANAS on 14416 (India, free) and talk to someone now.');
     if (!name || !title) return fail('Add your name and your wish.');
     if (!(Number.isSafeInteger(amount) && amount >= 1)) return fail('Enter an amount of at least $1.');
     if (BAD.test(text) || FAKE.test(name) || /https?:|www\.|\d{8,}/i.test(text)) return fail('Please remove links, phone numbers, famous names or rude words.');
-    if (!upi && !link) return fail('Add a help link or UPI ID so people can help you.');
-    if (upi && !/^[\w.-]+@[a-z]+$/i.test(upi)) return fail('Check your UPI ID.');
+    if (!upi && !link) return fail('Add a help link, wallet or UPI ID so people can help you.');
+    if (coin) {
+      if (!Object.hasOwn(COINS, coin) || !COINS[coin].test(upi)) return fail('That wallet address does not match the coin you chose.');
+      upi = coin + '|' + upi;
+    } else if (upi && !/^[\w.-]+@[a-z]+$/i.test(upi)) return fail('Check your UPI ID, or choose a coin for a wallet address.');
     if (link && !LINK.test(link)) return fail('Use a PayPal.me, Ko-fi, Buy Me a Coffee, Razorpay.me or Amazon wishlist link.');
     const { n } = await q('SELECT COUNT(*) n FROM gifts WHERE ip=? AND created>?', ip, Date.now() - 864e5).first();
     if (n >= 3) return fail('Daily limit reached. Try again tomorrow.', 429);
