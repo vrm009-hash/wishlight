@@ -20,6 +20,17 @@ a.card{display:block;text-decoration:none;color:inherit}
 .gift{font-size:110px;background:none;animation:shake 1.6s infinite}@keyframes shake{80%{rotate:0deg}85%{rotate:-9deg}90%{rotate:9deg}}
 .snow{position:fixed;top:-20px;pointer-events:none;animation:fall linear infinite;opacity:.6}@keyframes fall{to{translate:20px 110vh}}
 @media(prefers-reduced-motion:reduce){.gift{animation:none}.snow{display:none}}
+body{overflow-x:hidden}
+.scene{height:390px;perspective:900px;margin:8px 0}
+.tree,.tree span,.orb{transform-style:preserve-3d;position:absolute}
+.tree{left:50%;top:0;animation:spin 24s linear infinite}
+.tree span{width:34px;height:34px;margin-left:-17px}
+.orb{inset:0;padding:0;margin:0;border-radius:50%;animation:spin 24s linear infinite reverse;background:radial-gradient(circle at 32% 28%,#fff,var(--c) 30%,#2a0a18 110%);box-shadow:0 0 14px var(--c)}
+.star{position:absolute;left:-30px;width:60px;top:-4px;font-size:46px;color:var(--gold);text-shadow:0 0 24px var(--gold)}
+.scene:hover *,.scene:focus-within *{animation-play-state:paused}
+@keyframes spin{to{transform:rotateY(360deg)}}
+.pop{position:fixed;top:-12px;width:9px;height:14px;pointer-events:none;animation:fall 2.6s ease-in forwards}
+@media(prefers-reduced-motion:reduce){.tree,.orb{animation:none}.pop{display:none}}
 </style></head><body><header style="padding-top:18px;text-align:center"><a href="#" style="text-decoration:none;font:600 1.6rem Fraunces,Georgia,serif"><img src="/logo.svg" alt="" width="56" height="56" style="vertical-align:middle"> Wishlight</a></header><main id="app"></main>
 <script>
 const app=document.getElementById('app');
@@ -33,18 +44,27 @@ async function api(path,body){
 const pct=w=>Math.min(100,Math.round(w.got/w.amount*100));
 const bar=w=>`<div class="bar"><i style="width:${pct(w)}%"></i></div><small>$${w.got} of $${w.amount}${pct(w)>=100?' · Wish granted 🎉':''}</small>`;
 const card=w=>`<a class="card" href="#w/${w.id}"><b>${esc(w.title)}</b><br><small>${esc(w.name)}</small>${bar(w)}</a>`;
+function party(){for(let i=0;i<60;i++){const s=document.createElement('i');s.className='pop';s.style.cssText=`left:${Math.random()*100}%;background:hsl(${Math.random()*360} 90% 65%);animation-delay:${Math.random()*.6}s`;document.body.append(s);setTimeout(()=>s.remove(),3500)}}
+function tree(list){
+  let n=0,h='<div class="star">★</div>';
+  [3,5,7,9,11,13].forEach((count,row)=>{for(let k=0;k<count;k++,n++){
+    const w=list[n],a=k*360/count+row*23,c=['#e0314f','#f2b541','#2fae7a','#4d8dff'][n%4];
+    h+=`<span style="top:${60+row*56}px;transform:rotateY(${a}deg) translateZ(${28+row*20}px) rotateY(${-a}deg)"><button class="orb" style="--c:${w?c:'#56708f'}" aria-label="${w?esc(w.title):'Add your wish'}" title="${w?esc(w.title):'Add your wish'}" onclick="location.hash='${w?'w/'+w.id:'new'}'"></button></span>`;
+  }});
+  return `<div class="scene"><div class="tree">${h}</div></div><p><small>Bright ornaments are real wishes. Tap one to open it.</small></p>`;
+}
 async function home(){
   const d=await api('wishes');
   const open=d.wishes.filter(w=>w.got<w.amount).sort((a,b)=>pct(b)-pct(a));
   const days=Math.ceil((new Date(2026,11,25)-new Date())/864e5);
   app.innerHTML=`<p>${days>0?days+(days>1?' days':' day')+' until Christmas':'The season of wishes is open'}</p>
   <h1>Every gift box holds a real wish</h1><p>Open one. You might be the person who makes it happen.</p>
-  <button class="gift" id="box" aria-label="Open a surprise wish">🎁</button><br><a class="btn" href="#new">Make my wish</a>
+  ${tree(d.wishes)}<button id="box">🎁 Surprise me</button><a class="btn" href="#new">Make my wish</a>
   <p>${d.total} wishes made · ${d.granted} marked granted by owners</p>
   ${open.length?'<h2>Closest to coming true</h2>'+open.slice(0,30).map(card).join(''):'<p>No open wishes yet. Make the first one.</p>'}`;
   const done=d.wishes.filter(w=>w.got>=w.amount).slice(0,10);
   if(done.length)app.insertAdjacentHTML('beforeend','<h2>Wishes that came true</h2><p><small>As reported by their owners.</small></p>'+done.map(card).join(''));
-  box.onclick=()=>{location.hash=open.length?'w/'+open[Math.random()*open.length|0].id:'new'};
+  box.onclick=()=>{party();location.hash=open.length?'w/'+open[Math.random()*open.length|0].id:'new'};
 }
 function create(){
   app.innerHTML=`<h2>Make your wish</h2><p>Small wishes come true more easily.</p><form id="f">
@@ -52,9 +72,10 @@ function create(){
   <input name="title" placeholder="I wish for… (school bag, cake, books)" maxlength="80" required>
   <textarea name="story" placeholder="Why would it make you happy?" maxlength="400" rows="3"></textarea>
   <input name="amount" type="number" min="1" placeholder="Amount needed in US dollars" required>
-  <input name="upi" placeholder="UPI ID (India only, optional)" maxlength="60">
+  <select name="coin" style="width:100%;padding:12px;border-radius:12px;background:#14303a;color:#fff"><option value="">No crypto (or UPI ID)</option>${['BTC','ETH','USDT (TRC-20)','USDC (ERC-20)','BNB (BEP-20)','XRP','SOL'].map(c=>`<option>${c}</option>`).join('')}</select>
+  <input name="upi" placeholder="Wallet address for that coin, or UPI ID" maxlength="90">
   <input name="link" type="url" placeholder="PayPal.me, Ko-fi or Amazon wishlist link" maxlength="200">
-  <p><small>Your wish and payment details are public. A UPI ID can reveal your name or phone number.</small></p>
+  <p><small>Your wish and payment details are public. A UPI ID can reveal your name or phone number. A wallet address shows its history.</small></p>
   <label><input type="checkbox" required style="width:auto"> I am 18+ and this is true</label><br><button>Wrap my wish 🎁</button></form><p id="m" role="alert"></p><a href="#">Back</a>`;
   f.onsubmit=async e=>{e.preventDefault();try{const d=await api('wishes',Object.fromEntries(new FormData(f)));keys.set(d.id,d.key);location.hash=`w/${d.id}/${d.key}`}catch(err){m.textContent=err.message}};
 }
@@ -71,9 +92,12 @@ async function wish(id,key){
   if(key)keys.set(id,key);key=key||keys.get(id);
   const {wish:w}=await api('wishes/'+id);
   const url=location.origin+'/#w/'+id,text=`Open my Christmas wish 🎁 ${w.title}`;
-  const upi=w.upi&&`upi://pay?pa=${encodeURIComponent(w.upi)}&pn=${encodeURIComponent(w.name)}&cu=INR`;
+  const [net,addr]=w.upi.split('|');
+  const coin=!!addr;
+  const upi=w.upi.includes('@')&&`upi://pay?pa=${encodeURIComponent(w.upi)}&pn=${encodeURIComponent(w.name)}&cu=INR`;
   app.innerHTML=`<div class="card"><h2>${esc(w.title)}</h2><p>${esc(w.name)}</p><p>${esc(w.story)}</p>${bar(w)}
   ${upi?`<p><a class="btn" href="${esc(upi)}">Send a gift by UPI</a><br><small>UPI ID: ${esc(w.upi)}</small></p>`:''}
+  ${coin?`<p><b>Send crypto: ${net}</b><br><small>${esc(addr)}</small><br><button id="pay">Copy wallet address</button><br><small>Crypto payments cannot be reversed. Check the coin, network and address.</small></p>`:''}
   ${w.link?`<p><a class="btn" href="${esc(w.link)}" target="_blank" rel="noopener nofollow">Help through their link</a></p>`:''}
   <button class="alt" id="cheer">❤️ Send a blessing (${w.cheers})</button>
   <p><small>Wishes are not verified. We never touch money. Give only what you can afford to lose.</small></p></div>
@@ -82,8 +106,9 @@ async function wish(id,key){
   <p id="m" role="status"></p><button class="alt" id="rep">Report</button><p><a href="#">See all wishes</a></p>`;
   const $=s=>app.querySelector('#'+s);
   const act=async(a,b,ok)=>{try{await api(`wishes/${id}/${a}`,b);if(a==='remove')location.hash='';else if(a==='report')$('m').textContent=ok;else{await wish(id);app.querySelector('#m').textContent=ok}}catch(e){$('m').textContent=e.message}};
-  $('cheer').onclick=()=>act('cheer',{},'Blessing sent');
+  $('cheer').onclick=()=>(party(),act('cheer',{},'Blessing sent'));
   $('rep').onclick=()=>act('report',{},'Reported. Thank you.');
+  if(coin)$('pay').onclick=()=>navigator.clipboard.writeText(addr).then(()=>$('m').textContent='Address copied');
   $('story').onclick=()=>poster(w,url);
   if(key){
     $('copy').onclick=()=>navigator.clipboard.writeText(url+'/'+key).then(()=>$('m').textContent='Private link copied. Do not share it.');
