@@ -22,9 +22,10 @@ export async function onRequest({ request, env, params }) {
   const ip = btoa(String.fromCharCode(...new Uint8Array(hash)));
 
   if (!id && !post) {
-    const list = await q(`SELECT id,name,title,amount,got FROM gifts WHERE ${VISIBLE} ORDER BY created DESC LIMIT 200`).all();
+    const list = await q(`SELECT id,name,title,amount,got,created,(SELECT COUNT(*) FROM marks WHERE wish=gifts.id AND type='cheer') cheers FROM gifts WHERE ${VISIBLE} ORDER BY created DESC LIMIT 200`).all();
     const stats = await q(`SELECT COUNT(*) total, COALESCE(SUM(got>=amount),0) granted FROM gifts WHERE ${VISIBLE}`).first();
-    return json({ wishes: list.results, ...stats });
+    const b = await q("SELECT COUNT(*) n FROM marks WHERE type='cheer'").first();
+    return json({ wishes: list.results, ...stats, blessings: b.n });
   }
 
   if (!id) {
