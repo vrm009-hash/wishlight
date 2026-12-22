@@ -7,6 +7,7 @@
 <meta property="og:description" content="Open a surprise. Make someone’s Christmas.">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Nunito+Sans:wght@400;700&display=swap" rel="stylesheet">
 <style>
+html{background:#0d1b2a}
 :root{--gold:#ffd27a;--ink:#0d1b2a;--berry:#d93a56}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0,#1d4a4a,#0d1b2a 65%) fixed;color:#f4f7ff;font:16px/1.6 'Nunito Sans',system-ui,sans-serif}
 main{max-width:620px;margin:auto;padding:24px 16px 60px;text-align:center}
@@ -32,6 +33,7 @@ body{overflow-x:hidden}
 .pop{position:fixed;top:-12px;width:9px;height:14px;pointer-events:none;animation:fall 2.6s ease-in forwards}
 @media(prefers-reduced-motion:reduce){.tree,.orb{animation:none}.pop{display:none}}
 </style></head><body><header style="padding-top:18px;text-align:center"><a href="#" style="text-decoration:none;font:600 1.6rem Fraunces,Georgia,serif"><img src="/logo.svg" alt="" width="56" height="56" style="vertical-align:middle"> Wishlight</a></header><main id="app"></main>
+<footer style="max-width:620px;margin:auto;padding:0 16px 40px;text-align:center;opacity:.8"><p><small>Please be careful. Wishlight never handles money and does not verify who people are. Only send what you are comfortable giving, and report anything suspicious.</small></p><a href="#info"><small>About · FAQ · Safety · Privacy</small></a></footer>
 <script>
 const app=document.getElementById('app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -55,16 +57,40 @@ function tree(list){
 }
 async function home(){
   const d=await api('wishes');
-  const open=d.wishes.filter(w=>w.got<w.amount).sort((a,b)=>pct(b)-pct(a));
   const days=Math.ceil((new Date(2026,11,25)-new Date())/864e5);
+  const TABS=['Almost there','Newest','Most blessed','Came true'];
+  const done=w=>w.got>=w.amount;
   app.innerHTML=`<p>${days>0?days+(days>1?' days':' day')+' until Christmas':'The season of wishes is open'}</p>
   <h1>Every gift box holds a real wish</h1><p>Open one. You might be the person who makes it happen.</p>
   ${tree(d.wishes)}<button id="box">🎁 Surprise me</button><a class="btn" href="#new">Make my wish</a>
-  <p>${d.total} wishes made · ${d.granted} marked granted by owners</p>
-  ${open.length?'<h2>Closest to coming true</h2>'+open.slice(0,30).map(card).join(''):'<p>No open wishes yet. Make the first one.</p>'}`;
-  const done=d.wishes.filter(w=>w.got>=w.amount).slice(0,10);
-  if(done.length)app.insertAdjacentHTML('beforeend','<h2>Wishes that came true</h2><p><small>As reported by their owners.</small></p>'+done.map(card).join(''));
+  <input id="q" type="search" placeholder="Search wishes or names" aria-label="Search wishes" style="margin-top:20px">
+  <div>${TABS.map((t,i)=>`<button class="tab ${i?'alt':''}" data-t="${i}">${t}</button>`).join('')}</div><div id="list"></div>
+  <h2>The Wishlight community</h2>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">${[[d.total,'wishes'],[d.granted,'came true'],[d.blessings,'blessings']].map(([n,l])=>`<div class="card" style="text-align:center;margin:0"><h2 style="margin:0">${n}</h2><small>${l}</small></div>`).join('')}</div>
+  <h2>How it works</h2>
+  ${[['1','Make your wish','Add what you wish for and how people can help. No account needed.'],['2','Share it','Send your link on WhatsApp, X, Telegram or save the story image.'],['3','Receive help','Gifts go straight to you. Update your progress and watch the bar fill.']].map(([n,t,x])=>`<div class="card"><b>${n}. ${t}</b><br>${x}</div>`).join('')}
+  <h2>Ways to help</h2><p>Bitcoin, Ethereum, USDT, USDC, BNB, XRP, Solana, UPI, PayPal and more. Every wish shows how its owner prefers to be helped.</p>`;
+  let tab=0;
+  const show=()=>{
+    const t=q.value.trim().toLowerCase();
+    let l=d.wishes.filter(w=>!t||(w.title+' '+w.name).toLowerCase().includes(t));
+    l=[[...l.filter(w=>!done(w))].sort((x,y)=>pct(y)-pct(x)),[...l].sort((x,y)=>y.created-x.created),[...l].sort((x,y)=>y.cheers-x.cheers),l.filter(done)][tab];
+    list.innerHTML=l.slice(0,30).map(card).join('')||'<p>Nothing here yet. Be the first to make a wish.</p>';
+  };
+  q.oninput=show;
+  app.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{tab=+b.dataset.t;app.querySelectorAll('.tab').forEach(x=>x.classList.toggle('alt',x!==b));show()});
+  show();
+  const open=d.wishes.filter(w=>!done(w));
   box.onclick=()=>{party();location.hash=open.length?'w/'+open[Math.random()*open.length|0].id:'new'};
+}
+function info(){
+  app.innerHTML=`<h2>About Wishlight</h2><p>Wishlight is a free place to share a Christmas wish and let kind people help directly. We never touch the money.</p>
+  <div class="card"><b>Is it safe?</b><br>Wishes are not verified. Only send what you are happy to give, to people you trust. Crypto payments cannot be reversed.</div>
+  <div class="card"><b>How do I get help?</b><br>Make a wish, share your link, and update your progress when gifts arrive.</div>
+  <div class="card"><b>How do I remove or fix a wish?</b><br>Open your private link and tap Remove my wish.</div>
+  <div class="card"><b>How do I report something?</b><br>Open the wish and tap Report. Wishes reported by three people are hidden automatically.</div>
+  <div class="card"><b>Privacy</b><br>No accounts or ads. We store your wish and a scrambled form of your connection address to stop spam. We don’t sell data.</div>
+  <div class="card"><b>Rules</b><br>You must be 18 or older and your wish must be true. No links, phone numbers, impersonation or rude words.</div><a href="#">Back home</a>`;
 }
 function create(){
   app.innerHTML=`<h2>Make your wish</h2><p>Small wishes come true more easily.</p><form id="f">
@@ -118,7 +144,7 @@ async function wish(id,key){
 }
 function route(){
   const [p,id,key]=location.hash.slice(1).split('/');scrollTo(0,0);
-  Promise.resolve(p==='new'?create():p==='w'?wish(id,key):home()).catch(e=>app.innerHTML=`<p>${esc(e.message||'Could not load. Refresh the page.')}</p><a href="#">Back</a>`);
+  Promise.resolve(p==='new'?create():p==='info'?info():p==='w'?wish(id,key):home()).catch(e=>app.innerHTML=`<p>${esc(e.message||'Could not load. Refresh the page.')}</p><a href="#">Back</a>`);
 }
 onhashchange=route;route();
 </script></body></html>
