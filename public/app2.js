@@ -18,7 +18,7 @@ function cards(name){
   <form id="cf"><select id="qs" style="width:100%;padding:12px;border-radius:12px;background:#14303a;color:#fff">${QUOTES.map(q=>`<option>${q}</option>`).join('')}<option value="">Write my own message</option></select>
   <textarea id="own" maxlength="140" rows="2" placeholder="Your own message (optional)"></textarea>
   <input id="to" placeholder="To (name)" maxlength="30" value="${esc(name)}"><input id="fr" placeholder="From (your name)" maxlength="30"></form>
-  <h2>Send it now</h2><button id="wa">Send on WhatsApp</button><button class="alt" id="tg">Telegram</button><button class="alt" id="em">Email</button><button class="alt" id="cp">Copy link</button><button class="alt" id="dl">Save image</button><p id="cm" role="status"></p><p><small>Your friend opens a link and sees your card. Nothing is stored on our servers.</small></p><p><a href="#">Back home</a></p>`;
+  <h2>Send it now</h2><button id="wa">Send on WhatsApp</button><button class="alt" id="tg">Telegram</button><button class="alt" id="tx">X</button><button class="alt" id="em">Email</button><button class="alt" id="cp">Copy link</button><button class="alt" id="dl">Save image</button><p id="cm" role="status"></p><p><small>Your friend opens a link and sees your card. Nothing is stored on our servers.</small></p><p><a href="#">Back home</a></p>`;
   const draw=()=>drawCard(cv,THEMES[th],own.value.trim()||qs.value,to.value.trim(),fr.value.trim());
   cf.oninput=draw;draw();
   app.querySelectorAll('#ths button').forEach(b=>b.onclick=()=>{th=+b.dataset.i;draw()});
@@ -28,6 +28,7 @@ function cards(name){
   const msg=()=>`${to.value.trim()?to.value.trim()+', y':'Y'}ou have a Christmas card 🎄 ${link()}`;
   wa.onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(msg()),'_blank','noopener');
   tg.onclick=()=>window.open('https://t.me/share/url?url='+encodeURIComponent(link())+'&text='+encodeURIComponent('You have a Christmas card 🎄'),'_blank','noopener');
+  tx.onclick=()=>window.open('https://x.com/intent/post?text='+encodeURIComponent('You have a Christmas card 🎄')+'&url='+encodeURIComponent(link()),'_blank','noopener');
   em.onclick=()=>{location.href='mailto:?subject='+encodeURIComponent('A Christmas card for you 🎄')+'&body='+encodeURIComponent(msg())};
   cp.onclick=()=>navigator.clipboard.writeText(link()).then(()=>cm.textContent='Link copied. Paste it in any chat.');
 }
