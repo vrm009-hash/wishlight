@@ -1,5 +1,53 @@
 document.head.append(Object.assign(document.createElement('style'),{textContent:`.nv{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 14px;margin:12px 0 0}.nv a{text-decoration:none;color:#fff;font-weight:700;font-size:14px}.nv .dash{border:1px solid #ffffff66;border-radius:99px;padding:6px 14px}.nv .go2{padding:7px 16px;color:#2a1a00}`}));
-(()=>{const h=document.querySelector('header');if(h)h.insertAdjacentHTML('beforeend','<nav class="nv"><a href="#">Home</a><a href="#cards">Send a card</a><a href="#info">FAQ</a><a class="dash" href="#me">My dashboard</a><a class="btn go2" href="#new">Create wish</a></nav>')})();
+(()=>{const h=document.querySelector('header');if(h)h.insertAdjacentHTML('beforeend','<nav class="nv"><a href="#">Home</a><a href="#cards">Send a card</a><a href="#info">FAQ</a><a href="#santa">🎅 Be Santa</a><a class="dash" href="#me">My dashboard</a><a class="btn go2" href="#new">Create wish</a></nav>')})();
+(()=>{
+  const m=document.cookie.match(/googtrans=\/en\/([\w-]+)/),cur=m?m[1]:'';
+  const L=[['','English'],['hi','हिन्दी'],['es','Español'],['fr','Français'],['pt','Português'],['ar','العربية'],['sw','Kiswahili'],['yo','Yorùbá'],['ha','Hausa'],['tl','Filipino'],['id','Bahasa Indonesia']];
+  const nv=document.querySelector('.nv');
+  if(nv)nv.insertAdjacentHTML('beforeend',`<select id="lang" aria-label="Language" style="width:auto;padding:6px 10px;margin:0;border-radius:99px;background:#14303a;color:#fff;font-size:14px">${L.map(([c,n])=>`<option value="${c}" ${c===cur?'selected':''}>🌐 ${n}</option>`).join('')}</select>`);
+  document.body.insertAdjacentHTML('beforeend','<div id="gt" style="display:none"></div>');
+  document.head.append(Object.assign(document.createElement('style'),{textContent:'body{top:0!important}.skiptranslate>iframe,.goog-te-banner-frame{display:none!important}#goog-gt-tt,.goog-te-balloon-frame{display:none!important}.goog-text-highlight{background:none!important;box-shadow:none!important}'}));
+  window.gtInit=()=>new google.translate.TranslateElement({pageLanguage:'en',autoDisplay:false},'gt');
+  if(cur)document.head.append(Object.assign(document.createElement('script'),{src:'https://translate.google.com/translate_a/element.js?cb=gtInit'}));
+  const sel=document.getElementById('lang');
+  if(sel)sel.onchange=()=>{const v=sel.value;document.cookie='googtrans='+(v?'/en/'+v:'')+';path=/'+(v?'':';max-age=0');if(!v)document.cookie='googtrans=;path=/;domain='+location.hostname+';max-age=0';location.reload()};
+})();
+async function saveImg(c,name){
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+  const file=new File([blob],name,{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],text:'🎄 '+location.host});return}catch(e){if(e.name==='AbortError')return}}
+  const o=document.createElement('div');
+  o.style.cssText='position:fixed;inset:0;z-index:99;background:#000e;overflow:auto;padding:16px;text-align:center';
+  o.innerHTML='<p style="color:#fff"><b>Press and hold the image, then choose “Save image”.</b></p><img alt="Your image" style="max-width:100%;border-radius:14px"><p><button id="sx">Close</button> <a class="btn alt" id="sd" download="'+name+'">Try download</a></p>';
+  o.querySelector('img').src=c.toDataURL('image/png');o.querySelector('#sd').href=URL.createObjectURL(blob);
+  o.querySelector('#sx').onclick=()=>o.remove();document.body.append(o);
+}
+async function santa(){
+  const d=await api('wishes'),left=w=>w.amount-w.got;
+  let c=d.wishes.filter(w=>left(w)>0&&left(w)<=25);
+  if(!c.length)c=d.wishes.filter(w=>left(w)>0).sort((a,b)=>left(a)-left(b)).slice(0,5);
+  if(!c.length){location.hash='new';return}
+  party();location.hash='w/'+c[Math.random()*c.length|0].id;
+}
+function badge(w,amount,name,surl){
+  const who=(name||'').trim().slice(0,30),t='I just helped make a Christmas wish come true 🎁';
+  app.innerHTML=`<h2>Thank you! 🎁</h2><p>Your gift now shows on the wish. Share your good deed so others join in.</p><canvas id="cv" width="1080" height="1080" style="width:100%;border-radius:22px"></canvas><p><a class="btn" id="bx" target="_blank" rel="noopener">Share on X</a><a class="btn alt" id="bw" target="_blank" rel="noopener">WhatsApp</a><button class="alt" id="bs">Save image</button></p><p><a href="#w/${w.id}">Back to the wish</a></p>`;
+  drawCard(cv,THEMES[1],`I just helped make ${w.name}’s Christmas wish come true: ${w.title}. Join me!`,'',who);party();
+  bx.href='https://x.com/intent/post?text='+encodeURIComponent(t)+'&url='+encodeURIComponent(surl);
+  bw.href='https://wa.me/?text='+encodeURIComponent(t+' '+surl);
+  bs.onclick=()=>saveImg(cv,'i-helped.png');
+}
+const _home=home;
+home=async function(){
+  await _home();
+  try{
+    const d=await api('wishes'),box=document.getElementById('q');if(!box)return;
+    box.insertAdjacentHTML('beforebegin','<div class="card" style="text-align:center;border-top:5px solid #ff6b81"><h2 style="margin:0">🎅 Be someone’s Santa</h2><p>Grant a small wish ($1 to $25) and become part of someone’s Christmas.</p><button id="santaBtn">Pick a wish for me</button></div>');
+    document.getElementById('santaBtn').onclick=santa;
+    const st=d.wishes.filter(w=>w.thanks).slice(0,5),h=[...app.querySelectorAll('h2')].find(x=>x.textContent.includes('community'));
+    if(st.length&&h)h.insertAdjacentHTML('beforebegin','<h2>💌 Thank-you stories</h2>'+st.map(w=>`<a class="card" href="#w/${w.id}" style="display:block;text-decoration:none;color:inherit"><b>${esc(w.name)}</b> · ${esc(w.title)}<p>“${esc(w.thanks)}”</p></a>`).join(''));
+  }catch{}
+};
 async function dash(){
   const ids=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&/^k[0-9a-f-]{36}$/.test(k))ids.push(k.slice(1))}}catch{}
   app.innerHTML='<h2>My dashboard</h2><p>Loading…</p>';
@@ -33,7 +81,7 @@ function poster(w,url){
   x.fillStyle='#fff';x.font='56px sans-serif';let line='',y=920;
   for(const ch of w.title){line+=ch;if(x.measureText(line).width>880){x.fillText(line,540,y);line='';y+=76}}
   x.fillText(line,540,y);x.font='34px sans-serif';x.fillText(url.replace('https://',''),540,1650);
-  c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='my-wish.png';a.click()});
+  saveImg(c,'my-wish.png');
 }
 async function wish(id,key){
   if(key)keys.set(id,key);key=key||keys.get(id);
@@ -50,16 +98,17 @@ async function wish(id,key){
   <button class="alt" id="cheer">❤️ Send a blessing (${w.cheers})</button><button id="helped">I sent a gift 🎁</button>
   <div id="hf" hidden><input id="hn" placeholder="Your first name (optional)" maxlength="30"><input id="ha" type="number" min="1" placeholder="Amount you sent, in US dollars"><button id="hs">Tell ${esc(w.name)} I helped</button><p><small>Only tap this after you really sent a gift.</small></p></div>
   ${w.hcount?`<p><small>${w.hcount} helper${w.hcount>1?'s':''} reported gifts ($${w.pledged}). Waiting for the owner to confirm.</small></p><p>${w.helpers.map(h=>`<span class="alt" style="display:inline-block;border-radius:99px;padding:4px 12px;margin:3px">${esc(h.name||'A kind helper')} · $${h.amount}</span>`).join('')}</p>`:''}
+  ${w.thanks?`<div class="card" style="border-left:6px solid #4fd1a1;margin:12px 0"><b>💌 Thank-you from ${esc(w.name)}</b><p>${esc(w.thanks)}</p></div>`:''}
   <p><small>Wishes are not verified. We never touch money. Give only what you can afford to lose.</small></p></div>
   <a class="btn" href="https://wa.me/?text=${encodeURIComponent(text+' '+surl)}">Share on WhatsApp</a><a class="btn alt" target="_blank" rel="noopener" href="https://x.com/intent/post?text=${tw}&url=${eu}">Share on X</a><a class="btn alt" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${eu}">Facebook</a><a class="btn alt" target="_blank" rel="noopener" href="https://t.me/share/url?url=${eu}&text=${tw}">Telegram</a><button class="alt" id="cl">Copy link</button><a class="btn alt" href="#cards/${encodeURIComponent(w.name)}">💌 Send them a card</a><button class="alt" id="story">Save story image</button>
-  ${key?`<div class="card"><b>Your wish is live</b><p><small>Save your private link to update it from any phone. When helpers report gifts, check your wallet or bank, then enter the total you really received.</small></p><button class="alt" id="copy">Copy private link</button><input id="got" type="number" min="0" placeholder="Total received so far, in US dollars"><button id="save">Update progress</button><button class="alt" id="del">Remove my wish</button></div>`:''}
+  ${key?`<div class="card"><b>Your wish is live</b><p><small>Save your private link to update it from any phone. When helpers report gifts, check your wallet or bank, then enter the total you really received.</small></p><button class="alt" id="copy">Copy private link</button><input id="got" type="number" min="0" placeholder="Total received so far, in US dollars"><button id="save">Update progress</button><button class="alt" id="del">Remove my wish</button>${w.got>=w.amount&&!w.thanks?`<textarea id="tn" maxlength="300" rows="3" placeholder="Your wish came true! Write a thank-you to your helpers"></textarea><button id="tb">Post thank-you 💌</button>`:''}</div>`:''}
   <p id="m" role="status"></p><button class="alt" id="rep">Report</button><p><a href="#">See all wishes</a></p>`;
   const $=s=>app.querySelector('#'+s);
   const act=async(a,b,ok)=>{try{await api(`wishes/${id}/${a}`,b);if(a==='remove')location.hash='';else if(a==='report')$('m').textContent=ok;else{await wish(id);app.querySelector('#m').textContent=ok}}catch(e){$('m').textContent=e.message}};
   $('cheer').onclick=()=>(party(),act('cheer',{},'Blessing sent'));
   $('rep').onclick=()=>act('report',{},'Reported. Thank you.');
   $('helped').onclick=()=>{$('hf').hidden=!$('hf').hidden};
-  $('hs').onclick=()=>act('helped',{name:$('hn').value,amount:$('ha').value},'Thank you! Your gift now shows on this wish.');
+  $('hs').onclick=async()=>{try{await api('wishes/'+id+'/helped',{name:$('hn').value,amount:$('ha').value});badge(w,$('ha').value,$('hn').value,surl)}catch(e){$('m').textContent=e.message}};
   if(coin)$('pay').onclick=()=>navigator.clipboard.writeText(addr).then(()=>$('m').textContent='Address copied');
   $('story').onclick=()=>poster(w,surl);
   $('cl').onclick=()=>navigator.clipboard.writeText(surl).then(()=>$('m').textContent='Link copied. Paste it anywhere.');
@@ -67,10 +116,11 @@ async function wish(id,key){
     $('copy').onclick=()=>navigator.clipboard.writeText(url+'/'+key).then(()=>$('m').textContent='Private link copied. Do not share it.');
     $('save').onclick=()=>$('got').value!==''&&act('received',{key,got:$('got').value},'Progress updated');
     $('del').onclick=()=>confirm('Remove this wish?')&&act('remove',{key});
+    if($('tb'))$('tb').onclick=()=>act('thanks',{key,note:$('tn').value},'Thank-you posted 💌');
   }
 }
 function route(){
   const [p,id,key]=location.hash.slice(1).split('/');scrollTo(0,0);
-  Promise.resolve(p==='me'?dash():p==='new'?create():p==='cards'?cards(id):p==='c'?viewCard(id):p==='info'?info():p==='w'?wish(id,key):home()).catch(e=>app.innerHTML=`<p>${esc(e.message||'Could not load. Refresh the page.')}</p><a href="#">Back</a>`);
+  Promise.resolve(p==='santa'?santa():p==='me'?dash():p==='new'?create():p==='cards'?cards(id):p==='c'?viewCard(id):p==='info'?info():p==='w'?wish(id,key):home()).catch(e=>app.innerHTML=`<p>${esc(e.message||'Could not load. Refresh the page.')}</p><a href="#">Back</a>`);
 }
 onhashchange=route;route();ping();
