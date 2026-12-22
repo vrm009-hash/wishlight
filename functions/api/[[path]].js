@@ -40,7 +40,7 @@ export async function onRequest({ request, env, params }) {
   }
 
   if (!id && !post) {
-    const list = await q(`SELECT id,name,title,amount,got,created,(SELECT COUNT(*) FROM marks WHERE wish=gifts.id AND type='cheer') cheers, EXISTS(SELECT 1 FROM media WHERE wish=gifts.id AND img IS NOT NULL) pic FROM gifts WHERE ${VISIBLE} ORDER BY created DESC LIMIT 200`).all();
+    const list = await q(`SELECT id,name,title,amount,got,created,(SELECT COUNT(*) FROM marks WHERE wish=gifts.id AND type='cheer') cheers, EXISTS(SELECT 1 FROM media WHERE wish=gifts.id AND img IS NOT NULL) pic, COALESCE((SELECT video FROM media WHERE wish=gifts.id),'') video FROM gifts WHERE ${VISIBLE} ORDER BY created DESC LIMIT 200`).all();
     const stats = await q(`SELECT COUNT(*) total, COALESCE(SUM(got>=amount),0) granted FROM gifts WHERE ${VISIBLE}`).first();
     const b = await q("SELECT COUNT(*) n FROM marks WHERE type='cheer'").first();
     return json({ wishes: list.results, ...stats, blessings: b.n });
