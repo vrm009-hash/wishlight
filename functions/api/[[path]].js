@@ -12,7 +12,9 @@ const SETUP = [
   'CREATE TABLE IF NOT EXISTS gifts(id TEXT PRIMARY KEY, secret TEXT, name TEXT, title TEXT, story TEXT, amount INTEGER, got INTEGER DEFAULT 0, upi TEXT, link TEXT, ip TEXT, created INTEGER)',
   'CREATE TABLE IF NOT EXISTS marks(wish TEXT, ip TEXT, type TEXT, PRIMARY KEY(wish, ip, type))',
   'CREATE TABLE IF NOT EXISTS media(wish TEXT PRIMARY KEY, img TEXT, video TEXT)',
-  'CREATE TABLE IF NOT EXISTS online(id TEXT PRIMARY KEY, seen INTEGER)'];
+  'CREATE TABLE IF NOT EXISTS online(id TEXT PRIMARY KEY, seen INTEGER)',
+  'CREATE TABLE IF NOT EXISTS thanks(wish TEXT PRIMARY KEY, note TEXT, created INTEGER)',
+  'CREATE TABLE IF NOT EXISTS helps(id INTEGER PRIMARY KEY AUTOINCREMENT, wish TEXT, name TEXT, amount INTEGER, ip TEXT, created INTEGER)'];
 let ready = false;
 const init = async db => { if (ready) return; for (const sql of SETUP) await db.prepare(sql).bind().run(); ready = true; };
 const VISIBLE = "(SELECT COUNT(*) FROM marks WHERE wish=gifts.id AND type='report')<3";
@@ -40,7 +42,7 @@ export async function onRequest({ request, env, params }) {
   }
 
   if (!id && !post) {
-    const list = await q(`SELECT id,name,title,amount,got,created,(SELECT COUNT(*) FROM marks WHERE wish=gifts.id AND type='cheer') cheers, EXISTS(SELECT 1 FROM media WHERE wish=gifts.id AND img IS NOT NULL) pic, COALESCE((SELECT video FROM media WHERE wish=gifts.id),'') video FROM gifts WHERE ${VISIBLE} ORDER BY created DESC LIMIT 200`).all();
+    const list = await q(`SELECT id,name,title,amount,got,created,(SELECT COUNT(*) FROM marks WHERE wish=gifts.id AND type='cheer') cheers, EXISTS(SELECT 1 FROM media WHERE wish=gifts.id AND img IS NOT NULL) pic, COALESCE((SELECT video FROM media WHERE wish=gifts.id),'') video, COALESCE((SELECT note FROM thanks WHERE wish=gifts.id),'') thanks FROM gifts WHERE ${VISIBLE} ORDER BY created DESC LIMIT 200`).all();
     const stats = await q(`SELECT COUNT(*) total, COALESCE(SUM(got>=amount),0) granted FROM gifts WHERE ${VISIBLE}`).first();
     const b = await q("SELECT COUNT(*) n FROM marks WHERE type='cheer'").first();
     return json({ wishes: list.results, ...stats, blessings: b.n });
@@ -91,14 +93,32 @@ export async function onRequest({ request, env, params }) {
     const { n } = await q("SELECT COUNT(*) n FROM marks WHERE wish=? AND type='cheer'", id).first();
     const { secret, ip: _, ...safe } = w;
     const m = await q('SELECT video, img IS NOT NULL pic FROM media WHERE wish=?', id).first();
-    return json({ wish: { ...safe, cheers: n, video: m ? m.video || '' : '', pic: !!(m && m.pic) } });
+    const hs = await q('SELECT name,amount FROM helps WHERE wish=? ORDER BY id DESC LIMIT 10', id).all();
+    const pl = await q('SELECT COUNT(*) c, COALESCE(SUM(amount),0) s FROM helps WHERE wish=?', id).first();
+    const th = await q('SELECT note FROM thanks WHERE wish=?', id).first();
+    return json({ wish: { ...safe, thanks: th ? th.note : '', cheers: n, video: m ? m.video || '' : '', pic: !!(m && m.pic), helpers: hs.results, hcount: pl.c, pledged: pl.s } });
   }
 
-  if (action === 'cheer' || action === 'report') {
+  if (action === 'helped') {
+    const name = clean(body.name, 30), amount = Math.round(Number(body.amount));
+    if (!(Number.isSafeInteger(amount) && amount >= 1)) return fail('Enter the amount you sent, in US dollars.');
+    if (name && (BAD.test(name) || FAKE.test(name) || /https?:|www\.|\d{5,}/i.test(name))) return fail('Please use just your first name.');
+    const day = await q('SELECT COUNT(*) n FROM helps WHERE ip=? AND created>?', ip, Date.now() - 864e5).first();
+    const here = await q('SELECT COUNT(*) n FROM helps WHERE ip=? AND wish=?', ip, id).first();
+    if (day.n >= 5 || here.n >= 2) return fail('You have already reported gifts here. Thank you!', 429);
+    await q('INSERT INTO helps(wish,name,amount,ip,created) VALUES(?,?,?,?,?)', id, name, amount, ip, Date.now()).run();
+  } else if (action === 'cheer' || action === 'report') {
     await q('INSERT OR IGNORE INTO marks(wish,ip,type) VALUES(?,?,?)', id, ip, action).run();
-  } else if (action === 'received' || action === 'remove') {
+  } else if (action === 'received' || action === 'remove' || action === 'thanks') {
     if (body.key !== w.secret) return fail('Only the owner can do this.', 403);
-    if (action === 'remove') { await q('DELETE FROM gifts WHERE id=?', id).run(); await q('DELETE FROM media WHERE wish=?', id).run(); }
+    if (action === 'remove') { await q('DELETE FROM gifts WHERE id=?', id).run(); await q('DELETE FROM media WHERE wish=?', id).run(); await q('DELETE FROM helps WHERE wish=?', id).run(); await q('DELETE FROM thanks WHERE wish=?', id).run(); }
+    else if (action === 'thanks') {
+      if (w.got < w.amount) return fail('You can post a thank-you once your wish is fully received.');
+      const note = clean(body.note, 300);
+      if (!note) return fail('Write a short thank-you first.');
+      if (BAD.test(note) || /https?:|www\.|\d{8,}/i.test(note)) return fail('Please remove links, phone numbers or rude words.');
+      await q('INSERT OR REPLACE INTO thanks(wish,note,created) VALUES(?,?,?)', id, note, Date.now()).run();
+    }
     else {
       const got = Math.round(Number(body.got));
       if (!(Number.isSafeInteger(got) && got >= 0)) return fail('Enter the total amount received.');
