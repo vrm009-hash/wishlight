@@ -23,7 +23,7 @@ function cards(name){
   cf.oninput=draw;draw();
   app.querySelectorAll('#ths button').forEach(b=>b.onclick=()=>{th=+b.dataset.i;draw()});
   const blob=()=>new Promise(r=>cv.toBlob(r,'image/png'));
-  dl.onclick=async()=>{const a=document.createElement('a');a.href=URL.createObjectURL(await blob());a.download='christmas-card.png';a.click()};
+  dl.onclick=()=>saveImg(cv,'christmas-card.png');
   const link=()=>location.origin+'/#c/'+encodeURIComponent(JSON.stringify([th,own.value.trim()||qs.value,to.value.trim(),fr.value.trim()]));
   const msg=()=>`${to.value.trim()?to.value.trim()+', y':'Y'}ou have a Christmas card 🎄 ${link()}`;
   wa.onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(msg()),'_blank','noopener');
