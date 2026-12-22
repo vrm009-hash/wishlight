@@ -42,7 +42,9 @@ button,.btn{background:linear-gradient(135deg,#ffe08a,#ff9f5a);box-shadow:0 6px 
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#4fd1a1;box-shadow:0 0 10px #4fd1a1;margin-right:8px;animation:pulse 1.6s infinite}@keyframes pulse{50%{opacity:.3}}
 </style></head><body><header style="padding-top:18px;text-align:center"><a href="#" style="text-decoration:none;font:600 1.6rem Fraunces,Georgia,serif"><img src="/logo.svg" alt="" width="56" height="56" style="vertical-align:middle"> Wishlight</a></header><main id="app"></main>
 <footer style="max-width:620px;margin:auto;padding:0 16px 40px;text-align:center;opacity:.8"><p><small>Please be careful. Wishlight never handles money and does not verify who people are. Only send what you are comfortable giving, and report anything suspicious.</small></p><a href="#info"><small>About · FAQ · Safety · Privacy</small></a></footer>
-<script>
+<script src="/app1.js"></script>
+<script src="/app2.js"></script>
+<script src="/app3.js"></script></body></html>
 const app=document.getElementById('app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const keys={get(id){try{return localStorage.getItem('k'+id)}catch{return null}},set(id,k){try{localStorage.setItem('k'+id,k)}catch{}}};
@@ -106,7 +108,7 @@ async function home(){
   const open=d.wishes.filter(w=>!done(w));
   box.onclick=()=>{party();location.hash=open.length?'w/'+open[Math.random()*open.length|0].id:'new'};
 }
-const THEMES=[['#c8173f','#5c0b2a','#ffd27a'],['#0f5a45','#08261e','#ffe7ae'],['#1b3a8a','#0b1840','#ffd27a'],['#f6e3d3','#e8b7a0','#7a1230']];
+    const THEMES=[['#c8173f','#5c0b2a','#ffd27a'],['#0f5a45','#08261e','#ffe7ae'],['#1b3a8a','#0b1840','#ffd27a'],['#f6e3d3','#e8b7a0','#7a1230']];
 const QUOTES=['Wishing you a Christmas full of warmth and wonder.','May your days be merry and your heart be light.','You are someone’s reason to smile this Christmas.','Small kindnesses make the biggest miracles.','Sending you hope, love and a little sparkle.','May this season bring you everything you have been wishing for.','Peace begins with kindness, like yours.','Merry Christmas, from my heart to yours.'];
 function drawCard(c,t,msg,to,from){
   const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,1080);g.addColorStop(0,t[0]);g.addColorStop(1,t[1]);x.fillStyle=g;x.fillRect(0,0,1080,1080);
@@ -155,7 +157,7 @@ function info(){
   <div class="card"><b>Privacy</b><br>No accounts or ads. We store your wish and a scrambled form of your connection address to stop spam. We don’t sell data.</div>
   <div class="card"><b>Rules</b><br>You must be 18 or older and your wish must be true. No links, phone numbers, impersonation or rude words.</div><a href="#">Back home</a>`;
 }
-function create(){
+    function create(){
   app.innerHTML=`<h2>Make your wish</h2><p>Small wishes come true more easily.</p><form id="f">
   <input name="name" placeholder="Your first name" maxlength="30" required>
   <input name="title" placeholder="I wish for… (school bag, cake, books)" maxlength="80" required>
@@ -189,4 +191,26 @@ async function wish(id,key){
   app.innerHTML=`<div class="card">${w.pic?`<img src="/api/wishes/${w.id}/img" alt="Photo for this wish" style="width:100%;border-radius:16px;margin-bottom:12px">`:''}${w.video?`<iframe src="https://www.youtube-nocookie.com/embed/${esc(w.video)}" title="Video for this wish" loading="lazy" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:16px;margin-bottom:12px"></iframe>`:''}<h2>${esc(w.title)}</h2><p>${esc(w.name)}</p><p>${esc(w.story)}</p>${bar(w)}
   ${upi?`<p><a class="btn" href="${esc(upi)}">Send a gift by UPI</a><br><small>UPI ID: ${esc(w.upi)}</small></p>`:''}
   ${coin?`<p><b>Send crypto: ${net}</b><br><small>${esc(addr)}</small><br><button id="pay">Copy wallet address</button><br><small>Crypto payments cannot be reversed. Check the coin, network and address.</small></p>`:''}
-  ${w.link?`<p>
+  ${w.link?`<p><a class="btn" href="${esc(w.link)}" target="_blank" rel="noopener nofollow">Help through their link</a></p>`:''}
+  <button class="alt" id="cheer">❤️ Send a blessing (${w.cheers})</button>
+  <p><small>Wishes are not verified. We never touch money. Give only what you can afford to lose.</small></p></div>
+  <a class="btn" href="https://wa.me/?text=${encodeURIComponent(text+' '+url)}">Share on WhatsApp</a><a class="btn alt" href="#cards/${encodeURIComponent(w.name)}">💌 Send them a card</a><button class="alt" id="story">Save story image</button>
+  ${key?`<div class="card"><b>Your wish is live</b><p><small>Save your private link to update it from any phone.</small></p><button class="alt" id="copy">Copy private link</button><input id="got" type="number" min="0" placeholder="Total received so far, in US dollars"><button id="save">Update progress</button><button class="alt" id="del">Remove my wish</button></div>`:''}
+  <p id="m" role="status"></p><button class="alt" id="rep">Report</button><p><a href="#">See all wishes</a></p>`;
+  const $=s=>app.querySelector('#'+s);
+  const act=async(a,b,ok)=>{try{await api(`wishes/${id}/${a}`,b);if(a==='remove')location.hash='';else if(a==='report')$('m').textContent=ok;else{await wish(id);app.querySelector('#m').textContent=ok}}catch(e){$('m').textContent=e.message}};
+  $('cheer').onclick=()=>(party(),act('cheer',{},'Blessing sent'));
+  $('rep').onclick=()=>act('report',{},'Reported. Thank you.');
+  if(coin)$('pay').onclick=()=>navigator.clipboard.writeText(addr).then(()=>$('m').textContent='Address copied');
+  $('story').onclick=()=>poster(w,url);
+  if(key){
+    $('copy').onclick=()=>navigator.clipboard.writeText(url+'/'+key).then(()=>$('m').textContent='Private link copied. Do not share it.');
+    $('save').onclick=()=>$('got').value!==''&&act('received',{key,got:$('got').value},'Progress updated');
+    $('del').onclick=()=>confirm('Remove this wish?')&&act('remove',{key});
+  }
+}
+function route(){
+  const [p,id,key]=location.hash.slice(1).split('/');scrollTo(0,0);
+  Promise.resolve(p==='new'?create():p==='cards'?cards(id):p==='c'?viewCard(id):p==='info'?info():p==='w'?wish(id,key):home()).catch(e=>app.innerHTML=`<p>${esc(e.message||'Could not load. Refresh the page.')}</p><a href="#">Back</a>`);
+}
+onhashchange=route;route();ping();
