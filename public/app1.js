@@ -38,7 +38,7 @@ function tree(list){
 async function home(){
   const d=await api('wishes');
   const days=Math.ceil((new Date(2026,11,25)-new Date())/864e5);
-  const TABS=['Almost there','Newest','Most blessed','Came true'];
+  const TABS=['Easy to grant','Under $25','Newest','Most blessed','Came true'];
   const done=w=>w.got>=w.amount;
   app.innerHTML=`<p>${days>0?days+(days>1?' days':' day')+' until Christmas':'The season of wishes is open'}</p><p id="live"></p>
   <h1>Every gift box holds a real wish</h1><p>Open one. You might be the person who makes it happen.</p>
@@ -55,7 +55,7 @@ async function home(){
   const show=()=>{
     const t=q.value.trim().toLowerCase();
     let l=d.wishes.filter(w=>!t||(w.title+' '+w.name).toLowerCase().includes(t));
-    l=[[...l.filter(w=>!done(w))].sort((x,y)=>pct(y)-pct(x)),[...l].sort((x,y)=>y.created-x.created),[...l].sort((x,y)=>y.cheers-x.cheers),l.filter(done)][tab];
+    const rem=w=>w.amount-w.got-(w.pic?10:0);l=[[...l.filter(w=>!done(w))].sort((x,y)=>rem(x)-rem(y)),l.filter(w=>!done(w)&&w.amount-w.got<=25).sort((x,y)=>y.created-x.created),[...l].sort((x,y)=>y.created-x.created),[...l].sort((x,y)=>y.cheers-x.cheers),l.filter(done)][tab];
     list.innerHTML=l.slice(0,30).map(card).join('')||'<p>Nothing here yet. Be the first to make a wish.</p>';
   };
   q.oninput=show;
