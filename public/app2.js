@@ -24,7 +24,8 @@ function cards(name){
   app.querySelectorAll('#ths button').forEach(b=>b.onclick=()=>{th=+b.dataset.i;draw()});
   const blob=()=>new Promise(r=>cv.toBlob(r,'image/png'));
   dl.onclick=()=>saveImg(cv,'christmas-card.png');
-  const link=()=>location.origin+'/#c/'+encodeURIComponent(JSON.stringify([th,own.value.trim()||qs.value,to.value.trim(),fr.value.trim()]));
+  const b64=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const link=()=>location.origin+'/c/'+b64(JSON.stringify([th,own.value.trim()||qs.value,to.value.trim(),fr.value.trim()]));
   const msg=()=>`${to.value.trim()?to.value.trim()+', y':'Y'}ou have a Christmas card 🎄 ${link()}`;
   wa.onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(msg()),'_blank','noopener');
   tg.onclick=()=>window.open('https://t.me/share/url?url='+encodeURIComponent(link())+'&text='+encodeURIComponent('You have a Christmas card 🎄'),'_blank','noopener');
